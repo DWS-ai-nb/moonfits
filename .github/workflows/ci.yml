@@ -1,0 +1,43 @@
+name: FITS checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned MoonBit release candidate
+        run: |
+          export MOON_HOME="$RUNNER_TEMP/moon"
+          curl --fail --silent --show-error --location --retry 3 https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moon.sh"
+          bash "$RUNNER_TEMP/install-moon.sh" '1.0.0-rc1+3c0520448'
+          echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
+          echo "MOON_HOME=$MOON_HOME" >> "$GITHUB_ENV"
+      - name: Test library and build Wasm CLI
+        run: |
+          moon version
+          moon fmt --check
+          moon test --target js --deny-warn
+          moon test --target wasm --deny-warn
+          moon build cmd/mfits --target wasm --release --deny-warn
+      - name: Check end-to-end semantics with Astropy
+        run: |
+          python -m pip install astropy==7.2.0
+          python tools/interop.py
+          python examples/make_demo.py _build/demo.fits
+          node tools/mfits.mjs window _build/demo.fits 0 1,1 2,2
+          node tools/mfits.mjs column _build/demo.fits 1 FLUX 0 3

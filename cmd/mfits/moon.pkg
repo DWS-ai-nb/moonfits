@@ -1,0 +1,10 @@
+supported_targets = "wasm"
+
+pkgtype(kind: "foreign_library")
+
+import {
+  "DWS-ai-nb/moonfits" @fits,
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}
