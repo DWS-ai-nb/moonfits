@@ -27,6 +27,13 @@ fn axes(text : String) -> Array[UInt64] raise @fits.FitsError {
 }
 
 ///|
+fn double_arg(text : String) -> Double raise @fits.FitsError {
+  @string.parse_double(text[:]) catch {
+    _ => raise @fits.Invalid("expected decimal real argument")
+  }
+}
+
+///|
 fn kind_name(kind : @fits.HduKind) -> String {
   match kind {
     Primary => "PRIMARY"
@@ -137,7 +144,10 @@ fn handle(
   source : @fits.Source,
   args : ArrayView[String],
 ) -> Json raise @fits.FitsError {
-  let file = @fits.open_fits(source)
+  let preserve = !args.is_empty() && args[0] == "--preserve-malformed-cards"
+  let args = if preserve { args[1:] } else { args }
+  let limits = { ..@fits.default_limits(), preserve_malformed_cards: preserve, }
+  let file = @fits.open_fits(source, limits~)
   let (status, data) = match args {
     ["info"] => ("ok", Json::array(file.hdus.map(hdu_summary)))
     ["header", index] => {
@@ -170,6 +180,29 @@ fn handle(
         physical=physical == "scaled",
       )
       ("ok", Json::array(values.map(value_json)))
+    }
+    ["world", index, x, y] => {
+      let header = file.hdu(int_arg(index)).header
+      let wcs = @fits.celestial_wcs(header)
+      let at = wcs.pixel_to_sky({ x: double_arg(x), y: double_arg(y), })
+      let data : Json = { "longitude": at.longitude, "latitude": at.latitude }
+      ("ok", data)
+    }
+    ["sky", index, longitude, latitude, width, height, physical] => {
+      let window = file.sky_cutout(
+        int_arg(index),
+        { longitude: double_arg(longitude), latitude: double_arg(latitude), },
+        int_arg(width),
+        int_arg(height),
+        physical=physical == "scaled",
+      )
+      let data : Json = {
+        "origin": [window.origin_x.to_string(), window.origin_y.to_string()],
+        "shape": [window.width, window.height],
+        "center_pixel": [window.center_pixel.x, window.center_pixel.y],
+        "values": window.values.map(value_json),
+      }
+      ("ok", data)
     }
     ["column", index, column, row, count, physical] => {
       let table = file.table(int_arg(index))

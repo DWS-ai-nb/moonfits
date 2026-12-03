@@ -1,5 +1,5 @@
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { openSource } from './range_source.mjs';
 
 const wasmPath = new URL('../_build/wasm/release/build/cmd/mfits/mfits.wasm', import.meta.url);
 const usage = `Usage:
@@ -8,28 +8,29 @@ const usage = `Usage:
   node tools/mfits.mjs schema FILE HDU
   node tools/mfits.mjs pixels FILE HDU START COUNT [--raw]
   node tools/mfits.mjs window FILE HDU AXIS_ORIGINS AXIS_SIZES [--raw]
+  node tools/mfits.mjs world FILE HDU X Y
+  node tools/mfits.mjs sky FILE HDU LONGITUDE LATITUDE WIDTH HEIGHT [--raw]
   node tools/mfits.mjs column FILE HDU NAME|#INDEX ROW COUNT [--raw]
   node tools/mfits.mjs checksum FILE [HDU]
 
+FILE can be a local path or an HTTP(S) URL served with byte ranges and a strong ETag.
+Pass --preserve-malformed-cards after FILE to retain legacy malformed header values.
 HDU, linear pixel, row, and column indices are zero-based. Window lists use FITS axis order, e.g. 2,4 16,16.`;
-
-function fileState(fd) {
-  const stat = fstatSync(fd, { bigint: true });
-  if (!stat.isFile()) throw new Error('input must be a regular file');
-  return { size: stat.size, signature: [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':') };
-}
 
 function command(argv) {
   const [operation, path, ...args] = argv;
   if (!path || !operation) throw new Error(usage);
-  const expected = { info: 0, header: 1, schema: 1, pixels: 3, window: 3, column: 4 };
-  if (operation === 'checksum' && args.length <= 1) return { path, args: [operation, ...args] };
-  if (['pixels', 'window', 'column'].includes(operation)) {
+  const preserve = args[0] === '--preserve-malformed-cards';
+  if (preserve) args.shift();
+  const request = (...params) => ({ path, args: preserve ? ['--preserve-malformed-cards', operation, ...params] : [operation, ...params] });
+  const expected = { info: 0, header: 1, schema: 1, pixels: 3, window: 3, column: 4, world: 3, sky: 5 };
+  if (operation === 'checksum' && args.length <= 1) return request(...args);
+  if (['pixels', 'window', 'column', 'sky'].includes(operation)) {
     const raw = args.length === expected[operation] + 1 && args.at(-1) === '--raw';
     if (raw) args.pop();
-    if (args.length === expected[operation]) return { path, args: [operation, ...args, raw ? 'raw' : 'scaled'] };
+    if (args.length === expected[operation]) return request(...args, raw ? 'raw' : 'scaled');
   } else if (Object.hasOwn(expected, operation) && args.length === expected[operation]) {
-    return { path, args: [operation, ...args] };
+    return request(...args);
   }
   throw new Error(usage);
 }
@@ -39,24 +40,13 @@ async function run({ path, args }) {
   let input = Buffer.from(JSON.stringify(args), 'utf8');
   let output;
   let failure;
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  const source = await openSource(path);
   try {
-    const snapshot = fileState(fd);
     const instance = await WebAssembly.instantiate(module, { mfits: {
       read_range(position, count) {
         try {
-          const offset = BigInt.asUintN(64, position);
-          if (count < 0 || count > 8 * 1024 * 1024 || offset + BigInt(count) > snapshot.size) {
-            throw new Error('file range exceeds source or host budget');
-          }
-          input = Buffer.allocUnsafe(count);
-          let done = 0;
-          while (done < count) {
-            const bytes = readSync(fd, input, { offset: done, length: count - done, position: offset + BigInt(done) });
-            if (bytes === 0) throw new Error('file ended during a range read');
-            done += bytes;
-          }
-          return done;
+          input = source.read(BigInt.asUintN(64, position), count);
+          return input.length;
         } catch (error) {
           failure = error;
           return -1;
@@ -77,12 +67,14 @@ async function run({ path, args }) {
         else for (let i = 0; index + i < output.length; i++) output[index + i] = value >>> (8 * i);
       },
     } });
-    instance.exports.run(snapshot.size, input.length);
+    instance.exports.run(source.size, input.length);
     if (failure) throw failure;
-    if (fileState(fd).signature !== snapshot.signature) throw new Error('input changed during the command');
-    return JSON.parse(output.toString('utf8'));
+    const result = JSON.parse(output.toString('utf8'));
+    const network = source.finish();
+    if (network !== undefined) result.http = network;
+    return result;
   } finally {
-    closeSync(fd);
+    await source.close();
   }
 }
 
