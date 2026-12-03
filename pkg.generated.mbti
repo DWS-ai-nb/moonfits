@@ -35,6 +35,7 @@ pub struct CardRecord {
 #derive(Eq, @debug.Debug)
 pub(all) enum CardValue {
   Undefined
+  Unparsed(String)
   Text(String)
   Logical(Bool)
   Integer(Int64)
@@ -124,6 +125,7 @@ pub(all) struct Limits {
   max_read_bytes : Int32
   max_values : Int32
   max_checksum_bytes : UInt64
+  preserve_malformed_cards : Bool
 }
 
 #derive(Eq, @debug.Debug)

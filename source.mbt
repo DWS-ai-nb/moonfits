@@ -56,6 +56,7 @@ pub(all) struct Limits {
   max_read_bytes : Int32
   max_values : Int32
   max_checksum_bytes : UInt64
+  preserve_malformed_cards : Bool
 }
 
 ///|
@@ -68,6 +69,7 @@ pub fn default_limits() -> Limits {
     max_read_bytes: 8 * 1024 * 1024,
     max_values: 65536,
     max_checksum_bytes: 2UL * 1024UL * 1024UL * 1024UL,
+    preserve_malformed_cards: false,
   }
 }
 

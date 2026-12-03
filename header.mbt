@@ -2,6 +2,7 @@
 #derive(Eq, Debug)
 pub(all) enum CardValue {
   Undefined
+  Unparsed(String)
   Text(String)
   Logical(Bool)
   Integer(Int64)
@@ -277,7 +278,19 @@ fn scan_header(io : Io, offset : UInt64) -> (Header, UInt64) raise FitsError {
     for record in 0..<(BLOCK / CARD) {
       let start = record * CARD
       let raw = ascii(data[start:start + CARD], "header")
-      let parsed = card_record(raw)
+      let parsed = card_record(raw) catch {
+        error => {
+          if !io.limits.preserve_malformed_cards {
+            raise error
+          }
+          {
+            keyword: raw[:8].trim_end(chars=" ").to_owned(),
+            value: Unparsed(error_message(error)),
+            comment: "",
+            raw,
+          }
+        }
+      }
       if parsed.keyword == "END" {
         for byte in data[start + 3:] {
           if byte != 32 {

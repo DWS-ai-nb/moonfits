@@ -162,3 +162,20 @@ test "FITS checksum uses big-endian words with end-around carry" {
   assert_eq(report.data, Match)
   assert_eq(report.hdu, Absent)
 }
+
+///|
+test "legacy optional card preservation leaves structural checks active" {
+  let bytes = fixture_header([
+    "SIMPLE  = T", "BITPIX  = 8", "NAXIS   = 0", "PHOTMODE= 'MODE'de",
+  ])
+  let limits = { ..default_limits(), preserve_malformed_cards: true, }
+  assert_true(raised(() => open_fits(memory_source(bytes))) is Some(Invalid(_)))
+  let file = open_fits(memory_source(bytes), limits~)
+  assert_true(
+    file.hdu(0).header.lookup("PHOTMODE") is Some({ value: Unparsed(_), .. }),
+  )
+  let broken = fixture_header(["SIMPLE  = T", "BITPIX  = bad", "NAXIS   = 0"])
+  assert_true(
+    raised(() => open_fits(memory_source(broken), limits~)) is Some(Invalid(_)),
+  )
+}
