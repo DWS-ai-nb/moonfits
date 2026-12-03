@@ -33,11 +33,14 @@ jobs:
           moon fmt --check
           moon test --target js --deny-warn
           moon test --target wasm --deny-warn
+          moon test --target wasm-gc --deny-warn
           moon build cmd/mfits --target wasm --release --deny-warn
       - name: Check end-to-end semantics with Astropy
         run: |
           python -m pip install astropy==7.2.0
           python tools/interop.py
+          python tools/remote_interop.py
           python examples/make_demo.py _build/demo.fits
           node tools/mfits.mjs window _build/demo.fits 0 1,1 2,2
+          node tools/mfits.mjs sky _build/demo.fits 0 120 -20 2 2
           node tools/mfits.mjs column _build/demo.fits 1 FLUX 0 3
