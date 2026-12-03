@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn celestial_wcs(Header) -> CelestialWcs raise FitsError
+
 pub fn default_limits() -> Limits
 
 pub fn error_message(FitsError) -> String
@@ -44,6 +46,15 @@ pub(all) enum CardValue {
   Complex(Double, Double)
 }
 
+pub struct CelestialWcs {
+  frame : SkyFrame
+  projection : ZenithalProjection
+  reference_system : String?
+  // private fields
+}
+pub fn CelestialWcs::pixel_to_sky(Self, PixelPoint) -> SkyPoint raise FitsError
+pub fn CelestialWcs::sky_to_pixel(Self, SkyPoint) -> PixelPoint raise FitsError
+
 pub struct CheckReport {
   data : CheckStatus
   hdu : CheckStatus
@@ -74,6 +85,7 @@ pub struct FitsFile {
 pub fn FitsFile::hdu(Self, Int32) -> Hdu raise FitsError
 pub fn FitsFile::image(Self, Int32) -> ImageReader raise FitsError
 pub fn FitsFile::read_data(Self, Int32, UInt64, UInt64) -> Bytes raise FitsError
+pub fn FitsFile::sky_cutout(Self, Int32, SkyPoint, Int32, Int32, physical? : Bool) -> SkyCutout raise FitsError
 pub fn FitsFile::stats(Self) -> ReadStats
 pub fn FitsFile::table(Self, Int32) -> TableReader raise FitsError
 pub fn FitsFile::verify_checksum(Self, Int32) -> CheckReport raise FitsError
@@ -129,6 +141,12 @@ pub(all) struct Limits {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct PixelPoint {
+  x : Double
+  y : Double
+}
+
+#derive(Eq, @debug.Debug)
 pub struct Range {
   offset : UInt64
   length : UInt64
@@ -137,6 +155,28 @@ pub struct Range {
 pub struct ReadStats {
   requests : UInt64
   bytes_read : UInt64
+}
+
+pub struct SkyCutout {
+  center_pixel : PixelPoint
+  origin_x : UInt64
+  origin_y : UInt64
+  width : Int32
+  height : Int32
+  values : Array[Value]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SkyFrame {
+  Equatorial
+  Galactic
+  Ecliptic
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SkyPoint {
+  longitude : Double
+  latitude : Double
 }
 
 pub struct Source {
@@ -165,6 +205,15 @@ pub(all) enum Value {
   ComplexValue(Double, Double)
   StringValue(String)
   Sequence(Array[Value])
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ZenithalProjection {
+  Tan
+  Sin
+  Arc
+  Stg
+  Zea
 }
 
 // Type aliases

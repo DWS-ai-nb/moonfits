@@ -164,6 +164,60 @@ test "FITS checksum uses big-endian words with end-around carry" {
 }
 
 ///|
+test "two-dimensional TAN coordinates round trip and clip cutouts at the image edge" {
+  let file = image_fixture(
+    [
+      "SIMPLE  = T", "BITPIX  = 8", "NAXIS   = 2", "NAXIS1  = 3", "NAXIS2  = 3",
+      "CTYPE1  = 'RA---TAN'", "CTYPE2  = 'DEC--TAN'", "CRPIX1  = 1.0", "CRPIX2  = 1.0",
+      "CRVAL1  = 359.99", "CRVAL2  = -12.0", "CDELT1  = 0.02", "CDELT2  = 0.02",
+    ],
+    b"\x01\x02\x03\x04\x05\x06\x07\x08\x09",
+  )
+  let wcs = celestial_wcs(file.hdu(0).header)
+  let sky = wcs.pixel_to_sky({ x: 0.8, y: 1.5, })
+  assert_true(sky.longitude < 1.0)
+  let pixel = wcs.sky_to_pixel(sky)
+  assert_true((pixel.x - 0.8).abs() < 1.0e-9)
+  assert_true((pixel.y - 1.5).abs() < 1.0e-9)
+  let clipped = file.sky_cutout(
+    0,
+    { longitude: 359.99, latitude: -12.0, },
+    4,
+    4,
+  )
+  assert_eq(clipped.origin_x, 0UL)
+  assert_eq(clipped.origin_y, 0UL)
+  assert_eq(clipped.width, 2)
+  assert_eq(clipped.height, 2)
+  assert_eq(clipped.values, [
+    IntValue(1L),
+    IntValue(2L),
+    IntValue(4L),
+    IntValue(5L),
+  ])
+  assert_true(
+    raised(() => wcs.sky_to_pixel({ longitude: 179.99, latitude: 12.0, }))
+    is Some(Invalid(_)),
+  )
+}
+
+///|
+test "reject unsupported celestial distortions and singular matrices" {
+  let common = [
+    "SIMPLE  = T", "BITPIX  = 8", "NAXIS   = 2", "NAXIS1  = 0", "NAXIS2  = 0", "CTYPE1  = 'RA---TAN'",
+    "CTYPE2  = 'DEC--TAN'",
+  ]
+  let distorted = image_fixture([..common, "A_ORDER = 2"], b"")
+  let singular = image_fixture([..common, "CD1_1   = 0.01"], b"")
+  assert_true(
+    raised(() => celestial_wcs(distorted.hdu(0).header)) is Some(Unsupported(_)),
+  )
+  assert_true(
+    raised(() => celestial_wcs(singular.hdu(0).header)) is Some(Invalid(_)),
+  )
+}
+
+///|
 test "legacy optional card preservation leaves structural checks active" {
   let bytes = fixture_header([
     "SIMPLE  = T", "BITPIX  = 8", "NAXIS   = 0", "PHOTMODE= 'MODE'de",
