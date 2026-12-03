@@ -186,7 +186,14 @@ def check_remote_heap(path):
         assert result['data'] == [[9.0, -12.0]]
         assert int(result['http']['bytes']) == header_bytes + 32
         assert all(request[2] == tag for request in requests[1:])
+        normal_requests = result['http']['requests']
+        prefetched = run('column', base + '/ok', '--header-ahead=4', 5, 'Q64', 1, 1)
+        assert prefetched['data'] == result['data']
+        assert prefetched['http']['requests'] < normal_requests
+        assert int(prefetched['http']['bytes']) < len(contents)
     print(f'HTTP Range + Q column: requested descriptor and 2 values; {result["http"]["bytes"]}/{len(contents)} bytes')
+    print(f'Header read-ahead: {normal_requests} -> {prefetched["http"]["requests"]} GETs; '
+          f'{prefetched["http"]["bytes"]} response bytes')
 
 
 def check_public_hst():

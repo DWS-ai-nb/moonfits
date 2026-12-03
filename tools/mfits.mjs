@@ -15,14 +15,29 @@ const usage = `Usage:
 
 FILE can be a local path or an HTTP(S) URL served with byte ranges and a strong ETag.
 Pass --preserve-malformed-cards after FILE to retain legacy malformed header values.
+Pass --header-ahead=N after a URL to prefetch up to N FITS header blocks per GET (1–16).
 HDU, linear pixel, row, and column indices are zero-based. Window lists use FITS axis order, e.g. 2,4 16,16.`;
 
 function command(argv) {
   const [operation, path, ...args] = argv;
   if (!path || !operation) throw new Error(usage);
-  const preserve = args[0] === '--preserve-malformed-cards';
-  if (preserve) args.shift();
-  const request = (...params) => ({ path, args: preserve ? ['--preserve-malformed-cards', operation, ...params] : [operation, ...params] });
+  let preserve = false;
+  let headerAhead = 1;
+  while (args[0] === '--preserve-malformed-cards' || args[0]?.startsWith('--header-ahead=')) {
+    const option = args.shift();
+    if (option === '--preserve-malformed-cards') {
+      preserve = true;
+    } else {
+      const value = option.slice('--header-ahead='.length);
+      if (!/^(?:[1-9]|1[0-6])$/.test(value) || !/^https?:\/\//i.test(path)) {
+        throw new Error('--header-ahead requires a URL and a block count from 1 to 16');
+      }
+      headerAhead = Number(value);
+    }
+  }
+  const request = (...params) => ({
+    path, headerAhead, args: preserve ? ['--preserve-malformed-cards', operation, ...params] : [operation, ...params],
+  });
   const expected = { info: 0, header: 1, schema: 1, pixels: 3, window: 3, column: 4, world: 3, sky: 5 };
   if (operation === 'checksum' && args.length <= 1) return request(...args);
   if (['pixels', 'window', 'column', 'sky'].includes(operation)) {
@@ -35,12 +50,12 @@ function command(argv) {
   throw new Error(usage);
 }
 
-async function run({ path, args }) {
+async function run({ path, args, headerAhead }) {
   const module = await WebAssembly.compile(await readFile(wasmPath));
   let input = Buffer.from(JSON.stringify(args), 'utf8');
   let output;
   let failure;
-  const source = await openSource(path);
+  const source = await openSource(path, { headerAhead });
   try {
     const instance = await WebAssembly.instantiate(module, { mfits: {
       read_range(position, count) {

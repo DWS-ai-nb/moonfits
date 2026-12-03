@@ -47,7 +47,7 @@ function localSource(path) {
   };
 }
 
-async function httpSource(path) {
+async function httpSource(path, headerAhead) {
   const url = new URL(path);
   if (url.username || url.password) throw new Error('remote URL must omit credentials');
   const signal = new SharedArrayBuffer(8);
@@ -83,11 +83,25 @@ async function httpSource(path) {
     // Keep the probe bytes so the core's first header read needs no second GET.
     const first = Buffer.from(fetchRange(0n, headerBlock));
     const size = total[0];
+    let cached = first;
+    let cachedStart = 0n;
     return {
       size,
       read(offset, count) {
         checkRange(size, offset, count);
-        if (offset === 0n && count === headerBlock) return first;
+        const relative = offset - cachedStart;
+        if (relative >= 0n && relative + BigInt(count) <= BigInt(cached.length)) {
+          const cursor = Number(relative);
+          return cached.subarray(cursor, cursor + count);
+        }
+        if (count === headerBlock && headerAhead > 1) {
+          const limit = BigInt(headerAhead * headerBlock);
+          const remaining = size - offset;
+          const fetchBytes = Number(limit < remaining ? limit : remaining);
+          cached = Buffer.from(fetchRange(offset, fetchBytes));
+          cachedStart = offset;
+          return cached.subarray(0, count);
+        }
         return fetchRange(offset, count);
       },
       finish() { return { requests, bytes: transferred.toString() }; },
@@ -99,6 +113,6 @@ async function httpSource(path) {
   }
 }
 
-export function openSource(path) {
-  return /^https?:\/\//i.test(path) ? httpSource(path) : localSource(path);
+export function openSource(path, { headerAhead = 1 } = {}) {
+  return /^https?:\/\//i.test(path) ? httpSource(path, headerAhead) : localSource(path);
 }
