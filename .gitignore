@@ -1,0 +1,6 @@
+_build/
+target/
+.local/
+.mooncakes/
+__pycache__/
+*.part

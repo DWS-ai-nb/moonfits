@@ -1,0 +1,170 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "DWS-ai-nb/moonfits"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn default_limits() -> Limits
+
+pub fn error_message(FitsError) -> String
+
+pub fn memory_source(Bytes) -> Source
+
+pub fn open_fits(Source, limits? : Limits) -> FitsFile raise FitsError
+
+pub fn range_source(UInt64, (UInt64, Int32) -> Bytes raise FitsError) -> Source
+
+// Errors
+pub(all) suberror FitsError {
+  Invalid(String)
+  Unsupported(String)
+  Limit(String)
+  SourceFailure(String)
+}
+
+// Types and methods
+pub struct CardRecord {
+  keyword : String
+  value : CardValue
+  comment : String
+  raw : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CardValue {
+  Undefined
+  Text(String)
+  Logical(Bool)
+  Integer(Int64)
+  Unsigned(UInt64)
+  Real(Double)
+  Complex(Double, Double)
+}
+
+pub struct CheckReport {
+  data : CheckStatus
+  hdu : CheckStatus
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CheckStatus {
+  Absent
+  Match
+  Mismatch
+}
+
+pub struct Column {
+  index : Int32
+  name : String
+  unit : String?
+  format : String
+  dimensions : ArrayView[UInt64]
+  offset : UInt64
+  width : UInt64
+  // private fields
+}
+
+pub struct FitsFile {
+  hdus : ArrayView[Hdu]
+  // private fields
+}
+pub fn FitsFile::hdu(Self, Int32) -> Hdu raise FitsError
+pub fn FitsFile::image(Self, Int32) -> ImageReader raise FitsError
+pub fn FitsFile::read_data(Self, Int32, UInt64, UInt64) -> Bytes raise FitsError
+pub fn FitsFile::stats(Self) -> ReadStats
+pub fn FitsFile::table(Self, Int32) -> TableReader raise FitsError
+pub fn FitsFile::verify_checksum(Self, Int32) -> CheckReport raise FitsError
+
+pub struct Hdu {
+  kind : HduKind
+  header : Header
+  header_range : Range
+  data_range : Range
+  padded_end : UInt64
+  bitpix : Int32
+  axes : ArrayView[UInt64]
+  // private fields
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum HduKind {
+  Primary
+  Image
+  AsciiTable
+  BinaryTable
+  RandomGroups
+  CompressedImage
+  CompressedTable
+  Extension(String)
+}
+
+pub struct Header {
+  cards : ArrayView[CardRecord]
+  // private fields
+}
+pub fn Header::lookup(Self, String) -> CardRecord?
+pub fn Header::string_value(Self, String) -> String?
+
+pub struct ImageReader {
+  axes : ArrayView[UInt64]
+  bitpix : Int32
+  // private fields
+}
+pub fn ImageReader::read_linear(Self, UInt64, Int32, physical? : Bool) -> Array[Value] raise FitsError
+pub fn ImageReader::read_window(Self, ArrayView[UInt64], ArrayView[UInt64], physical? : Bool) -> Array[Value] raise FitsError
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Limits {
+  max_hdus : Int32
+  max_header_blocks : Int32
+  max_header_bytes : UInt64
+  max_rank : Int32
+  max_read_bytes : Int32
+  max_values : Int32
+  max_checksum_bytes : UInt64
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Range {
+  offset : UInt64
+  length : UInt64
+}
+
+pub struct ReadStats {
+  requests : UInt64
+  bytes_read : UInt64
+}
+
+pub struct Source {
+  size : UInt64
+  // private fields
+}
+
+pub struct TableReader {
+  kind : HduKind
+  columns : ArrayView[Column]
+  row_count : UInt64
+  row_width : UInt64
+  // private fields
+}
+pub fn TableReader::column_index(Self, String) -> Int32?
+pub fn TableReader::read_cell(Self, UInt64, Int32, physical? : Bool) -> Value raise FitsError
+pub fn TableReader::read_column(Self, Int32, UInt64, Int32, physical? : Bool) -> Array[Value] raise FitsError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Value {
+  Missing
+  Flag(Bool)
+  IntValue(Int64)
+  UIntValue(UInt64)
+  FloatValue(Double)
+  ComplexValue(Double, Double)
+  StringValue(String)
+  Sequence(Array[Value])
+}
+
+// Type aliases
+
+// Traits
