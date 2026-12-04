@@ -40,6 +40,7 @@ jobs:
           python -m pip install astropy==7.2.0
           python tools/interop.py
           python tools/remote_interop.py
+          python examples/run_cases.py
           python examples/make_demo.py _build/demo.fits
           node tools/mfits.mjs window _build/demo.fits 0 1,1 2,2
           node tools/mfits.mjs sky _build/demo.fits 0 120 -20 2 2
