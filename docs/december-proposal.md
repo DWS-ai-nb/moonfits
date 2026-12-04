@@ -14,7 +14,7 @@ MoonFITS 是面向 MoonBit/Wasm 的科学数据查询库。输入 FITS 文件或
 
 方向为科学数据基础库与云归档访问。本地文件、内存和远程对象共用 FITS 核心，适用于不同望远镜数据、科学数据立方体、星表和光谱表。覆盖标准图像与两类表扩展，天区查询支持五种二维无畸变投影。 [FITS 4.0](https://fits.gsfc.nasa.gov/standard40/fits_standard40aa-le.pdf) · [FITS WCS](https://science.data.nasa.gov/fits/documentation/wcs)
 
-`MoonAstroFITS` 已有码卡、HDU、像素和二进制表（含 P/Q）解析及通用写入，其读取 API 接收完整字节。MoonFITS 的交付重点是**固定版本的远程字节查询、天球坐标裁剪、按列取堆区和带坐标的子图导出**。Astropy 已有成熟远程子集工作流，本项目把这些基础能力带入仅部署 MoonBit/Wasm 与字节 I/O 宿主的应用。 [生态逐项对照](https://github.com/DWS-ai-nb/moonfits/blob/main/docs/ecosystem.md)
+`MoonAstroFITS` 已提供 FITS 头卡、HDU、像素和二进制表（含 P/Q）的解析及通用写入，其读取 API 接收完整字节。MoonFITS 的交付重点是**固定版本的远程字节查询、天球坐标裁剪、按列取堆区和带坐标的子图导出**。Astropy 已有成熟远程子集工作流，本项目把这些基础能力带入仅部署 MoonBit/Wasm 与字节 I/O 宿主的应用。 [生态逐项对照](https://github.com/DWS-ai-nb/moonfits/blob/main/docs/ecosystem.md)
 
 ## 4. 三个完整使用场景
 
@@ -27,7 +27,7 @@ MoonFITS 是面向 MoonBit/Wasm 的科学数据查询库。输入 FITS 文件或
 ## 5. 核心功能与验收
 
 - **远程范围读取。** 从 HTTP `206` 获取文件长和强 `ETag`，后续用 `If-Match` 固定版本。精确核对区间、总长和响应体。可选择有上限的头区预读，减少往返。 [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html)
-- **坐标查询与数据读写。** 解析 `CD` 或 `PC+CDELT` 矩阵、旋转和参考轴，完成 `TAN/SIN/ARC/STG/ZEA` 正反变换。支持多 HDU、图像窗口、ASCII 表、二进制定长及变长列、FITS 校验和和子图导出。压缩扩展和随机组保留定位与原始区间访问。
+- **数据查询与子图输出。** 解析 `CD` 或 `PC+CDELT` 矩阵、旋转和参考轴，完成 `TAN/SIN/ARC/STG/ZEA` 正反变换。支持多 HDU、图像窗口、ASCII 表、二进制定长及变长列、FITS 校验和和子图导出。压缩扩展和随机组保留定位与原始区间访问。
 - **已完成验证。** JS、Wasm、Wasm GC 单元测试，Astropy/WCSLIB 像素与坐标对照，以及错误区间、对象变化等 HTTP 实测。后续优先扩充真实归档覆盖并记录传输、内存和错误路径。 [复现命令](https://github.com/DWS-ai-nb/moonfits#复现测试)
 
 ## 6. 项目类型
@@ -40,4 +40,4 @@ Astropy 7.2.0（BSD-3-Clause）用于生成样本、验收坐标和读取结果�
 
 ## 8. GitHub 仓库与提交记录
 
-仓库 `main` 有 **11 个实质性提交**，其中 10 个包含源码、测试或可运行示例的变更。记录覆盖格式读取、兼容性、WCS、HTTP 区间、独立验证、预读、导出、三场景示例和堆长度校验。 [公开仓库](https://github.com/DWS-ai-nb/moonfits) · [提交历史](https://github.com/DWS-ai-nb/moonfits/commits/main/)
+仓库 `main` 有 **10 个源码、测试或可运行示例的提交**，另有申报材料提交。工程记录涵盖格式读取、兼容性、WCS、HTTP 区间、独立验证、预读、导出、三场景示例和堆长度校验。 [公开仓库](https://github.com/DWS-ai-nb/moonfits) · [提交历史](https://github.com/DWS-ai-nb/moonfits/commits/main/)
