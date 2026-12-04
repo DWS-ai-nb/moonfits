@@ -147,9 +147,13 @@ def independent_fixture(directory):
     struct.pack_into('>i', data, start, 2**31 - 1)
     damaged.write_bytes(data)
     assert 'outside the table heap' in run('column', damaged, 5, 'P16', 0, 1, expect=1)['error']
+    data = bytearray(path.read_bytes())
+    struct.pack_into('>i', data, start - 4, 3)
+    damaged.write_bytes(data)
+    assert 'exceeds the TFORM maximum' in run('column', damaged, 5, 'P16', 0, 1, expect=1)['error']
     damaged.write_bytes(path.read_bytes()[:-2880])
     assert run('info', damaged, expect=1)['status'] == 'error'
-    print('Malformed data: changed checksums, an out-of-range heap descriptor, and a truncated HDU detected')
+    print('Malformed data: changed checksums, heap offset/count violations, and a truncated HDU detected')
 
 
 def compressed_extension(directory):

@@ -158,7 +158,7 @@ fn TableReader::cell(
         field.dimensions.length() > 0,
       )
     }
-    Variable(kind, width) => {
+    Variable(kind, width, maximum) => {
       let data = self.io.exact(start, field.width)
       let count = signed_be(data[:], 0, width)
       if count < 0L {
@@ -173,6 +173,9 @@ fn TableReader::cell(
       }
       let count = count.reinterpret_as_uint64()
       let offset = offset.reinterpret_as_uint64()
+      if maximum is Some(limit) && count > limit {
+        raise Invalid("heap element count exceeds the TFORM maximum")
+      }
       let size = budget.take(count)
       let length = binary_length(kind, count)
       if !enclosed(self.heap.length, offset, length) {

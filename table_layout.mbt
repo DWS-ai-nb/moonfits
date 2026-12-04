@@ -1,7 +1,7 @@
 ///|
 priv enum CellLayout {
   Fixed(Char, UInt64)
-  Variable(Char, Int32)
+  Variable(Char, Int32, UInt64?)
   Ascii(Char, String?)
 }
 
@@ -107,7 +107,7 @@ fn binary_form(text : String) -> (CellLayout, UInt64) raise FitsError {
     let base = at(text, end + 1)
     ignore(binary_unit(base))
     let trailer = end + 2
-    if trailer < text.length() {
+    let maximum = if trailer < text.length() {
       let last = text.length() - 1
       if at(text, trailer) != '(' ||
         at(text, last) != ')' ||
@@ -115,13 +115,15 @@ fn binary_form(text : String) -> (CellLayout, UInt64) raise FitsError {
         last == trailer + 1 {
         raise Invalid("invalid variable-length array maximum")
       }
-      ignore(natural(text[trailer + 1:last], "TFORM maximum"))
+      Some(natural(text[trailer + 1:last], "TFORM maximum"))
+    } else {
+      None
     }
     let width = if kind == 'P' { 4 } else { 8 }
     if repeat == 0UL {
       return (Fixed(base, 0UL), 0UL)
     }
-    return (Variable(base, width), (2 * width).to_uint64())
+    return (Variable(base, width, maximum), (2 * width).to_uint64())
   }
   if end + 1 != text.length() {
     raise Invalid("unexpected binary TFORM suffix")
