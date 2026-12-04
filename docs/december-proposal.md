@@ -20,7 +20,7 @@ MoonFITS 是面向 MoonBit/Wasm 的科学数据查询库。输入 FITS 文件或
 
 | 场景 | 输入、操作与预期结果 |
 | --- | --- |
-| 云端档案预览 | 档案浏览器传入 FITS URL、图层编号、目标经纬度和窗口尺寸。用 `sky` 返回窗口坐标、像素和传输统计。公开 HST 归档中，4×3 窗口的 12 个像素与 Astropy 一致，取了 **138,288 / 224,202,240 字节**。 |
+| 云端档案预览 | 档案浏览器传入 FITS URL、图层编号、目标经纬度和窗口尺寸。用 `sky` 返回窗口坐标、像素和传输统计。在公开 HST 归档中，4×3 窗口的 12 个像素与 Astropy 逐值一致，51 次 GET 共读取 **138,288 / 224,202,240 字节**。 |
 | 选取观测光谱 | 分析人员指定星表 HDU、行范围和光谱列名，以 `column` 得到包含空行的变长光谱向量。对照用例在读完头区后，仅请求 16 字节 Q 描述符和两项共 16 字节的观测值。 |
 | 共享校准子图 | 研究者用 `export-sky` 从本地或云端观测帧生成小 FITS 文件，交给采用其他工具的同伴。导出保留原始像素、缩放、空值及单位，并平移 `CRPIX`。Astropy 复开后校验数据与天球坐标。 |
 
@@ -28,11 +28,11 @@ MoonFITS 是面向 MoonBit/Wasm 的科学数据查询库。输入 FITS 文件或
 
 - **远程范围读取。** 从 HTTP `206` 获取文件长和强 `ETag`，后续用 `If-Match` 固定版本。精确核对区间、总长和响应体。可选择有上限的头区预读，减少往返。 [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html)
 - **数据查询与子图输出。** 解析 `CD` 或 `PC+CDELT` 矩阵、旋转和参考轴，完成 `TAN/SIN/ARC/STG/ZEA` 正反变换。支持多 HDU、图像窗口、ASCII 表、二进制定长及变长列、FITS 校验和和子图导出。压缩扩展和随机组保留定位与原始区间访问。
-- **已完成验证。** JS、Wasm、Wasm GC 单元测试，Astropy/WCSLIB 像素与坐标对照，以及错误区间、对象变化等 HTTP 实测。后续优先扩充真实归档覆盖并记录传输、内存和错误路径。 [复现命令](https://github.com/DWS-ai-nb/moonfits#复现测试)
+- **实测与演示。** 公开代码版本已在干净的 Windows 目录重建，JS、Wasm、Wasm GC 各通过 10 个单元测试。Linux CI 也已通过。按 README 构建后，运行 `python examples/run_cases.py` 复现三个场景，运行 `python tools/remote_interop.py` 对照 Astropy/WCSLIB 并检查传输量、版本变化和错误响应。 [复现命令](https://github.com/DWS-ai-nb/moonfits#复现测试) · [CI 结果](https://github.com/DWS-ai-nb/moonfits/actions/runs/47264892473)
 
 ## 6. 项目类型
 
-**原创项目。** MoonBit 核心依据公开 FITS、WCS 与 HTTP 标准独立实现。仓库交付核心库、Wasm CLI 和可复现测试。
+**原创项目。** MoonBit 核心依据公开 FITS、WCS 与 HTTP 标准独立实现，开发、测试和材料整理使用 AI 辅助。评审可通过演示复核远程版本校验、字节偏移计算和裁剪后的 `CRPIX` 平移。 [十二月赛验收规则](https://moonbitlang.github.io/Hackathon2026/)
 
 ## 7. 参考项目、来源与许可
 
@@ -40,4 +40,4 @@ Astropy 7.2.0（BSD-3-Clause）用于生成样本、验收坐标和读取结果�
 
 ## 8. GitHub 仓库与提交记录
 
-仓库 `main` 有 **10 个源码、测试或可运行示例的提交**，另有申报材料提交。工程记录涵盖格式读取、兼容性、WCS、HTTP 区间、独立验证、预读、导出、三场景示例和堆长度校验。 [公开仓库](https://github.com/DWS-ai-nb/moonfits) · [提交历史](https://github.com/DWS-ai-nb/moonfits/commits/main/)
+代码已推送至 `DWS-ai-nb/moonfits` 的公开 `main`。已实测的代码版本 `09cb50b` 含 **13 个提交**，其中 **10 个涉及源码、测试或可运行示例**。记录覆盖 FITS 读取、WCS、远程查询、独立验证、子图导出和三场景演示。正式验收按赛事通知提交代码、README、测试与复现说明。 [公开仓库](https://github.com/DWS-ai-nb/moonfits) · [代码版本](https://github.com/DWS-ai-nb/moonfits/tree/09cb50bd2992b4468fcc1b6235ee8b63d1cc7d47) · [提交历史](https://github.com/DWS-ai-nb/moonfits/commits/main/)
