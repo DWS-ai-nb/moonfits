@@ -196,6 +196,48 @@ def check_remote_heap(path):
           f'{prefetched["http"]["bytes"]} response bytes')
 
 
+def check_fits_export(directory):
+    path = directory / 'scaled-source.fits'
+    wcs, data = make_image(path, 'TAN')
+    data[502, 619] = -32768
+    source = fits.PrimaryHDU(data, header=wcs.to_header())
+    header = source.header
+    header['BSCALE'] = 0.5
+    header['BZERO'] = 12
+    header['BLANK'] = -32768
+    header['BUNIT'] = 'Jy'
+    source.writeto(path, overwrite=True, checksum=True)
+    lon, lat = wcs.all_pix2world([[620, 504]], 0)[0]
+    exported = directory / 'cutout.fits'
+    with range_server(path.read_bytes()) as (base, _, _):
+        result = run('export-sky', base + '/ok', 0, lon, lat, 8, 6, exported)
+    content = exported.read_bytes()
+    assert int(result['data']['bytes']) == len(content) == 5760
+    assert result['http'] == {'requests': 7, 'bytes': '2976'}
+    with fits.open(exported, do_not_scale_image_data=True) as raw:
+        hdu = raw[0]
+        hdu.verify('exception')
+        assert hdu.header['BUNIT'] == 'Jy' and hdu.header['BLANK'] == -32768
+        assert hdu.header['BSCALE'] == 0.5 and hdu.header['BZERO'] == 12
+        assert 'CHECKSUM' not in hdu.header and 'DATASUM' not in hdu.header
+        np.testing.assert_array_equal(hdu.data, data[501:507, 616:624])
+        points = np.array([[0, 0], [4, 3], [7, 5]])
+        np.testing.assert_allclose(
+            WCS(hdu.header).all_pix2world(points, 0), wcs.all_pix2world(points + [616, 501], 0),
+            rtol=0, atol=1e-9,
+        )
+    with fits.open(exported) as physical:
+        assert np.isnan(physical[0].data[1, 3])
+        assert physical[0].data[0, 0] == data[501, 616] * 0.5 + 12
+    extra = subprocess.run(
+        ['node', str(ROOT / 'tools/mfits.mjs'), 'export-sky', str(path), '0', str(lon), str(lat), '8', '6', str(exported)],
+        capture_output=True, text=True, cwd=ROOT,
+    )
+    assert extra.returncode == 1 and 'EEXIST' in extra.stderr
+    assert exported.read_bytes() == content and not list(directory.glob('.*.part'))
+    print('FITS export: Astropy checks new HDU, unchanged stored pixels and correct sky coordinates')
+
+
 def check_public_hst():
     request = Request(PUBLIC_HST, headers={'Range': 'bytes=0-2879', 'Accept-Encoding': 'identity'})
     with urlopen(request, timeout=15) as response:
@@ -223,6 +265,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=base) as temp:
         directory = Path(temp)
         check_remote_heap(directory / 'heap.fits')
+        check_fits_export(directory)
         maximum = 0.0
         for projection, kwargs in (
             ('TAN', {}), ('SIN', {}), ('ARC', {'swapped': True, 'rotated': True}),

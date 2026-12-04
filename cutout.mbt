@@ -9,6 +9,15 @@ pub struct SkyCutout {
 }
 
 ///|
+priv struct CutoutRegion {
+  center_pixel : PixelPoint
+  origin_x : UInt64
+  origin_y : UInt64
+  width : Int32
+  height : Int32
+}
+
+///|
 fn cutout_axis(
   center : Double,
   count : Int32,
@@ -27,6 +36,25 @@ fn cutout_axis(
 }
 
 ///|
+fn FitsFile::sky_region(
+  self : FitsFile,
+  index : Int32,
+  position : SkyPoint,
+  width : Int32,
+  height : Int32,
+) -> (ImageReader, CutoutRegion) raise FitsError {
+  if width <= 0 || height <= 0 {
+    raise Invalid("sky cutout width and height must be positive")
+  }
+  let image = self.image(index)
+  let wcs = celestial_wcs(self.hdu(index).header)
+  let center_pixel = wcs.sky_to_pixel(position)
+  let (origin_x, width) = cutout_axis(center_pixel.x, width, image.axes[0])
+  let (origin_y, height) = cutout_axis(center_pixel.y, height, image.axes[1])
+  (image, { center_pixel, origin_x, origin_y, width, height, })
+}
+
+///|
 /// Cut out a pixel rectangle centered on the nearest pixel to a sky position.
 /// A requested rectangle that crosses the edge is clipped to the image extent.
 pub fn FitsFile::sky_cutout(
@@ -37,14 +65,8 @@ pub fn FitsFile::sky_cutout(
   height : Int32,
   physical~ : Bool = true,
 ) -> SkyCutout raise FitsError {
-  if width <= 0 || height <= 0 {
-    raise Invalid("sky cutout width and height must be positive")
-  }
-  let image = self.image(index)
-  let wcs = celestial_wcs(self.hdu(index).header)
-  let center_pixel = wcs.sky_to_pixel(position)
-  let (origin_x, width) = cutout_axis(center_pixel.x, width, image.axes[0])
-  let (origin_y, height) = cutout_axis(center_pixel.y, height, image.axes[1])
+  let (image, region) = self.sky_region(index, position, width, height)
+  let { origin_x, origin_y, width, height, center_pixel, } = region
   let values = image.read_window(
     [origin_x, origin_y][:],
     [width.to_uint64(), height.to_uint64()][:],

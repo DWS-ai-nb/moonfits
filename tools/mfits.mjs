@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { link, open, readFile, unlink } from 'node:fs/promises';
+import { basename, dirname, resolve } from 'node:path';
 import { openSource } from './range_source.mjs';
 
 const wasmPath = new URL('../_build/wasm/release/build/cmd/mfits/mfits.wasm', import.meta.url);
@@ -10,6 +12,7 @@ const usage = `Usage:
   node tools/mfits.mjs window FILE HDU AXIS_ORIGINS AXIS_SIZES [--raw]
   node tools/mfits.mjs world FILE HDU X Y
   node tools/mfits.mjs sky FILE HDU LONGITUDE LATITUDE WIDTH HEIGHT [--raw]
+  node tools/mfits.mjs export-sky FILE HDU LONGITUDE LATITUDE WIDTH HEIGHT NEW_FILE
   node tools/mfits.mjs column FILE HDU NAME|#INDEX ROW COUNT [--raw]
   node tools/mfits.mjs checksum FILE [HDU]
 
@@ -40,6 +43,9 @@ function command(argv) {
   });
   const expected = { info: 0, header: 1, schema: 1, pixels: 3, window: 3, column: 4, world: 3, sky: 5 };
   if (operation === 'checksum' && args.length <= 1) return request(...args);
+  if (operation === 'export-sky' && args.length === 6) {
+    return { ...request(...args.slice(0, 5)), target: args[5] };
+  }
   if (['pixels', 'window', 'column', 'sky'].includes(operation)) {
     const raw = args.length === expected[operation] + 1 && args.at(-1) === '--raw';
     if (raw) args.pop();
@@ -50,7 +56,24 @@ function command(argv) {
   throw new Error(usage);
 }
 
-async function run({ path, args, headerAhead }) {
+async function writeNewFile(target, data) {
+  const absolute = resolve(target);
+  const stage = resolve(dirname(absolute), `.${basename(absolute)}.${randomUUID()}.part`);
+  const file = await open(stage, 'wx');
+  try {
+    try {
+      await file.writeFile(data);
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    await link(stage, absolute);
+  } finally {
+    await unlink(stage);
+  }
+}
+
+async function run({ path, args, headerAhead, target }) {
   const module = await WebAssembly.compile(await readFile(wasmPath));
   let input = Buffer.from(JSON.stringify(args), 'utf8');
   let output;
@@ -87,6 +110,11 @@ async function run({ path, args, headerAhead }) {
     const result = JSON.parse(output.toString('utf8'));
     const network = source.finish();
     if (network !== undefined) result.http = network;
+    if (target !== undefined && result.status === 'ok') {
+      const data = Buffer.from(result.data, 'base64');
+      await writeNewFile(target, data);
+      result.data = { file: target, bytes: data.length.toString() };
+    }
     return result;
   } finally {
     await source.close();

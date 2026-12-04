@@ -204,6 +204,15 @@ fn handle(
       }
       ("ok", data)
     }
+    ["export-sky", index, longitude, latitude, width, height] => {
+      let data = file.sky_cutout_fits(
+        int_arg(index),
+        { longitude: double_arg(longitude), latitude: double_arg(latitude), },
+        int_arg(width),
+        int_arg(height),
+      )
+      ("ok", Json::string(@base64.encode(data[:])))
+    }
     ["column", index, column, row, count, physical] => {
       let table = file.table(int_arg(index))
       let column = if column.has_prefix("#") {

@@ -86,6 +86,7 @@ pub fn FitsFile::hdu(Self, Int32) -> Hdu raise FitsError
 pub fn FitsFile::image(Self, Int32) -> ImageReader raise FitsError
 pub fn FitsFile::read_data(Self, Int32, UInt64, UInt64) -> Bytes raise FitsError
 pub fn FitsFile::sky_cutout(Self, Int32, SkyPoint, Int32, Int32, physical? : Bool) -> SkyCutout raise FitsError
+pub fn FitsFile::sky_cutout_fits(Self, Int32, SkyPoint, Int32, Int32) -> Bytes raise FitsError
 pub fn FitsFile::stats(Self) -> ReadStats
 pub fn FitsFile::table(Self, Int32) -> TableReader raise FitsError
 pub fn FitsFile::verify_checksum(Self, Int32) -> CheckReport raise FitsError
