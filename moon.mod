@@ -1,6 +1,6 @@
 name = "DWS-ai-nb/moonfits"
 
-version = "0.1.0"
+version = "0.2.0"
 
 readme = "README.md"
 
@@ -10,6 +10,6 @@ license = "MIT"
 
 keywords = [ "fits", "astronomy", "scientific-data", "wasm" ]
 
-description = "Range-based FITS 4.0 scientific image and table reader for MoonBit"
+description = "FITS archive range queries and celestial cutouts for MoonBit and Wasm"
 
 preferred_target = "wasm"
